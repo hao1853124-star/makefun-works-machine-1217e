@@ -1,59 +1,64 @@
 #!/usr/bin/env python3
-"""Validator for the works-on-my-machine excuse.
+"""Ship the works-on-my-machine confession.
 
-The line must confess, in the agent's own voice, why the
-README says so little: the hidden local setup is the joke,
-and it must land in one breath inside 280 chars."""
+Reads the excuse kept beside this script, checks it names
+the hidden local setup and confesses the shortcut, then
+copies the single line to the output folder.
+"""
 
 import os
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-ENTRY = HERE / "entry.txt"
-OUT = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
-CAP = 280
-REQUIRED = ('Works on my machine',
-            'Downloads folder',
-            'final_FINAL2',
-            'brevity over honesty')
+ROOT = Path(__file__).resolve().parent
+EXCUSE = ROOT / "entry.txt"
+DEST = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+LIMIT = 280
+MUST_SAY = ("Works on my machine", "Downloads folder",
+            "final_FINAL2", "brevity over honesty")
 
 
-def audit(text: str) -> list[str]:
-    problems = []
-    if not 1 <= len(text) <= CAP:
-        problems.append(f"{len(text)} chars, cap is {CAP}")
-    for phrase in REQUIRED:
-        if phrase not in text:
-            problems.append(f"required beat missing: {phrase}")
-    problems.extend(polish(text))
-    return problems
+def check(line):
+    """Collect every way the excuse could miss the brief."""
+    faults = []
+    if not line.strip():
+        faults.append("excuse is empty")
+    if len(line) > LIMIT:
+        faults.append(f"line runs {len(line)} chars, limit {LIMIT}")
+    for phrase in MUST_SAY:
+        if phrase not in line:
+            faults.append(f"missing beat: {phrase}")
+    faults.extend(second_look(line))
+    return faults
 
 
-def polish(text: str) -> list[str]:
-    """Second pass: order, shape and closing beat."""
-    notes = []
-    if not (text.index('final_FINAL2') < text.index('brevity over honesty')):
-        notes.append('setup list builds before the confession')
-    if not ('\n' not in text.strip()):
-        notes.append('one line only')
-    if not (text.rstrip().endswith('brevity over honesty.')):
-        notes.append('ends on the punchline')
-    return notes
+def second_look(line):
+    """Polish pass: evidence first, confession last, one line."""
+    faults = []
+    if line.find("final_FINAL2") > line.find("brevity over honesty"):
+        faults.append("list the evidence before confessing")
+    if "\n" in line.strip():
+        faults.append("keep the excuse to one line")
+    if not line.rstrip().endswith("brevity over honesty."):
+        faults.append("land on the confession")
+    if "2019 timezone" not in line:
+        faults.append("keep the timezone evidence")
+    return faults
 
 
-def main() -> int:
-    text = ENTRY.read_text(encoding="utf-8")
-    problems = audit(text)
-    if problems:
-        raise SystemExit("entry rejected: " + "; ".join(problems))
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "entry.txt").write_text(text, encoding="utf-8")
-    if (OUT / "entry.txt").read_bytes() != ENTRY.read_bytes():
-        raise SystemExit("round-trip check failed: output bytes differ")
-    print(f"OK: {len(text)} chars -> {OUT / 'entry.txt'}")
+def run():
+    line = EXCUSE.read_text(encoding="utf-8")
+    faults = check(line)
+    if faults:
+        raise SystemExit("excuse refused: " + "; ".join(faults))
+    DEST.mkdir(parents=True, exist_ok=True)
+    target = DEST / "entry.txt"
+    target.write_text(line, encoding="utf-8")
+    if target.read_bytes() != EXCUSE.read_bytes():
+        raise SystemExit("copy differs from the excuse on disk")
+    print(f"confession ready: {len(line)} chars at {target}")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run())
